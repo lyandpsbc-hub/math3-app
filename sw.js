@@ -1,5 +1,5 @@
 /* 数学探险岛 · 离线缓存：首次联网打开时缓存，之后断网也能用；新版本后台下载，下次打开生效。学习记录不经过这里。 */
-const CACHE = 'math3-fb9602af8a5e';
+const CACHE = 'math3-1d8f9dcd21bb';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()

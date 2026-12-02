@@ -265,6 +265,98 @@ function fanSVG(n){const cx=40,cy=190,L=230;let b='';for(let i=0;i<n;i++){const 
 function pointsLine(n){let b='<line x1="20" y1="40" x2="320" y2="40" stroke="#1f2d3d" stroke-width="4"/>';const xs=Array.from({length:n},(_,i)=>40+i*(260/(n-1)));
   xs.forEach((x,i)=>b+='<circle cx="'+x+'" cy="40" r="7" fill="#e2574c"/><text x="'+x+'" y="74" text-anchor="middle" font-size="20" font-weight="700">'+'ABCDE'[i]+'</text>');return SV(340,84,b,'线段上的点')}
 
+// ===== Picture aids: one helper per kind of "看图想一想" =====
+const AC_BLUE='#7bc4f0',AC_ORANGE='#f6b84a',AC_GREEN='#8fd19e',AC_PINK='#f4a3a0',AC_GREY='#e6edf2';
+// ---- 线段图: rows of bars. part {v,t,c,dash,q}; braces {row,from,to,t} drawn over a row ----
+function seg(rows,opts={}){
+  const W=opts.w||600,x0=86,R=26,gap=76;const sums=rows.map(r=>r.parts.reduce((s,p)=>s+p.v,0));const k=(W-x0-24)/Math.max(...sums);
+  let b='',y=opts.braces&&opts.braces.some(x=>x.row===0)?40:14;const ys=[];
+  rows.forEach((r,ri)=>{ys.push(y);b+='<text x="'+(x0-10)+'" y="'+(y+19)+'" text-anchor="end" font-size="17" font-weight="700" fill="#1f2d3d">'+r.name+'</text>';let x=x0;
+    r.parts.forEach(p=>{const w=Math.max(4,p.v*k);b+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+R+'" rx="3" fill="'+(p.dash?'#fff':p.c||AC_BLUE)+'" stroke="#1f2d3d" stroke-width="2"'+(p.dash?' stroke-dasharray="5 4"':'')+'/>';
+      if(p.t)b+='<text x="'+(x+w/2)+'" y="'+(y+R+20)+'" text-anchor="middle" font-size="16" font-weight="'+(p.q?800:500)+'" fill="'+(p.q?'#e2574c':'#1f2d3d')+'">'+p.t+'</text>';x+=w});
+    if(r.note)b+='<text x="'+(x+8)+'" y="'+(y+19)+'" font-size="16" fill="#c26a12" font-weight="700">'+r.note+'</text>';y+=gap});
+  (opts.braces||[]).forEach(br=>{const yy=ys[br.row]-8,x1=x0+br.from*k,x2=x0+br.to*k;b+='<path d="M'+x1+' '+(yy+5)+' v-6 H'+x2+' v6" fill="none" stroke="#2d7dd2" stroke-width="2.5"/><text x="'+(x1+x2)/2+'" y="'+(yy-6)+'" text-anchor="middle" font-size="16" font-weight="800" fill="'+(br.q?'#e2574c':'#2d7dd2')+'">'+br.t+'</text>'});
+  return SV(W,y-gap+R+30,b,'线段图')}
+const rep=(n,v,c,t,lastT)=>Array.from({length:n},(_,i)=>({v,c,t:i===0?t:i===n-1?lastT:''}));
+// ---- 运算顺序: each step underlines the part done next and numbers it ----
+function exprSteps(expr){let t=tokenize(expr.replace(/-/g,'−').replace(/\*/g,'×').replace(/\//g,'÷'));const out=[];let n=1;
+  while(t.length>1&&n<8){const ops=allowedOps(t);const show=t.map((x,i)=>ops.includes(i)?x:x);
+    let html='';for(let i=0;i<t.length;i++){if(ops.includes(i+1)){html+='<span style="background:#fff0de;border-bottom:4px solid #f08a24;border-radius:6px;padding:0 4px">'+t[i]+' '+t[i+1]+' '+t[i+2]+'<sup style="color:#f08a24;font-size:14px">'+(n++)+'</sup></span> ';i+=2}else html+=t[i]+' '}
+    out.push(html.trim());
+    for(const i of ops.slice().reverse()){const a=+t[i-1],c=+t[i+1],o=t[i],v=o==='+'?a+c:o==='−'?a-c:o==='×'?a*c:a/c;t.splice(i-1,3,String(v))}
+    for(let j=0;j<t.length-2;j++)if(t[j]==='('&&t[j+2]===')'){t.splice(j+2,1);t.splice(j,1)}}
+  out.push(t[0]);
+  return '<div class="recipe" style="font-size:24px">'+out.map((l,i)=>(i?'<span class="eq">=</span>':'')+l).join('<br>')+'</div><div class="small muted">橙色是这一步先算的部分，小数字是第几步。</div>'}
+// ---- 单位楼梯（横着画）----
+function ladderMini(units,steps,from,to){const lo=Math.min(from,to),hi=Math.max(from,to);let b='',x=10;
+  units.forEach((u,i)=>{const on=i>=lo&&i<=hi;b+='<rect x="'+x+'" y="10" width="74" height="40" rx="10" fill="'+(i===from?'#2d7dd2':i===to?'#f08a24':on?'#e4f0fc':'#f3f5f7')+'" stroke="#9bb" stroke-width="1.5"/><text x="'+(x+37)+'" y="37" text-anchor="middle" font-size="18" font-weight="700" fill="'+(i===from||i===to?'#fff':'#1f2d3d')+'">'+u+'</text>';
+    if(i<steps.length){const act=i>=lo&&i<hi;b+='<text x="'+(x+104)+'" y="'+(act?26:30)+'" text-anchor="middle" font-size="15" font-weight="800" fill="'+(act?'#e2574c':'#aab')+'">'+(from<to?'×':'÷')+steps[i]+'</text>'+(act?'<text x="'+(x+104)+'" y="46" text-anchor="middle" font-size="18" fill="#e2574c">'+(from<to?'→':'←')+'</text>':'')}x+=134});
+  return SV(x-50,60,b,'单位楼梯')+'<div class="small muted">往右走（大单位变小单位）数变大，用乘；往左走数变小，用除。</div>'}
+// ---- 点阵：乘法 a 行 b 个；除法分组 ----
+function arrayDots(a,b,labels=true,col='#2d7dd2'){let s='';for(let i=0;i<a;i++)for(let j=0;j<b;j++)s+='<circle cx="'+(18+j*26)+'" cy="'+(18+i*26)+'" r="9" fill="'+col+'"/>';
+  if(labels)for(let i=0;i<a;i++)s+='<text x="'+(26+b*26)+'" y="'+(24+i*26)+'" font-size="14" fill="#5b6b7b">'+b*(i+1)+'</text>';
+  return SV(b*26+50,a*26+10,s,a+' 行，每行 '+b+' 个')+'<div class="small muted">'+a+' 行，每行 '+b+' 个。'+(labels?'右边是一行一行加起来的数。':'一行一行地数：'+b+'、'+2*b+'、……')+'</div>'}
+function groupDots(total,size){const g=total/size;let s='';for(let i=0;i<g;i++){s+='<rect x="'+(6+i*(size*14+22))+'" y="6" width="'+(size*14+10)+'" height="34" rx="12" fill="#fff0de" stroke="#f08a24" stroke-width="2"/>';for(let j=0;j<size;j++)s+='<circle cx="'+(18+i*(size*14+22)+j*14)+'" cy="23" r="5.5" fill="#2d7dd2"/>'}
+  return SV(g*(size*14+22)+6,46,s,'分组')+'<div class="small muted">'+total+' 个，每 '+size+' 个圈一组，数一数有几组。</div>'}
+// ---- 数轴跳一跳：start, then jumps ----
+function numberJump(start,jumps,hideEnd=false){const pts=[start];jumps.forEach(j=>pts.push(pts.at(-1)+j));const mn=Math.min(...pts),mx=Math.max(...pts),W=560,k=(W-60)/Math.max(1,mx-mn);const X=v=>30+(v-mn)*k;
+  let b='<line x1="20" y1="80" x2="'+(W-10)+'" y2="80" stroke="#1f2d3d" stroke-width="2"/>';pts.forEach((v,i)=>b+='<line x1="'+X(v)+'" y1="74" x2="'+X(v)+'" y2="86" stroke="#1f2d3d" stroke-width="2"/><text x="'+X(v)+'" y="104" text-anchor="middle" font-size="16" font-weight="700" fill="'+(hideEnd&&i>0?'#e2574c':'#1f2d3d')+'">'+(hideEnd&&i>0?'?':v)+'</text>');
+  jumps.forEach((j,i)=>{const a=X(pts[i]),c=X(pts[i+1]);b+='<path d="M'+a+' 76 Q'+(a+c)/2+' '+(20+i*8)+' '+c+' 76" fill="none" stroke="'+(i?'#f08a24':'#2d7dd2')+'" stroke-width="3"/><text x="'+(a+c)/2+'" y="'+(34+i*8)+'" text-anchor="middle" font-size="16" font-weight="800" fill="'+(i?'#c26a12':'#2d7dd2')+'">'+(j>0?'+':'−')+Math.abs(j)+'</text>'});
+  return SV(W,112,b,'数轴')}
+// ---- 小方块：几个百、几个十、几个一，乘 b 行 ----
+function blocksMini(a,b){const h=Math.floor(a/100),t=Math.floor(a%100/10),o=a%10;let rows='';
+  for(let i=0;i<b;i++)rows+='<div style="margin:3px 0;white-space:nowrap">'+'<span style="display:inline-block;width:30px;height:30px;background:#7a5cc7;border-radius:4px;margin-right:4px;vertical-align:bottom"></span>'.repeat(h)+'<span style="display:inline-block;width:9px;height:30px;background:#2d7dd2;border-radius:2px;margin-right:3px;vertical-align:bottom"></span>'.repeat(t)+'<span style="display:inline-block;width:9px;height:9px;background:#f08a24;border-radius:2px;margin-right:2px;vertical-align:bottom"></span>'.repeat(o)+'</div>';
+  return '<div style="text-align:center">'+rows+'<div class="small muted">'+(h?'紫色大方块 = 1 个百，':'')+'蓝色长条 = 1 个十，橙色小方块 = 1 个一。一共 '+b+' 行。</div></div>'}
+// ---- 竖式（带进位，已算好）----
+function vertMini(a,b){const ds=String(a).split('').reverse().map(Number);let c=0;const carries=[],prod=a*b;ds.forEach((d,i)=>{const p=d*b+c;c=Math.floor(p/10);carries.push(i<ds.length-1?c:0)});
+  const W=Math.max(String(a).length+1,String(prod).length);const pad=(s,w)=>{s=String(s);return Array(Math.max(0,w-s.length)).fill('').concat(s.split(''))};
+  const carryRow=Array(W).fill('');carries.forEach((cv,i)=>{if(cv&&i+1<ds.length)carryRow[W-2-i]=cv});
+  const cell=(v,cls='cell')=>'<div class="'+cls+'">'+v+'</div>';
+  return '<div style="text-align:center"><div class="vert" style="grid-template-columns:repeat('+W+',40px);font-size:30px">'+carryRow.map(v=>cell(v,'carry')).join('')+pad(a,W).map(v=>cell(v)).join('')+pad(String(b),W).map((v,i)=>cell(i===0?'×':v)).join('')+'<div class="rule"></div>'+pad(prod,W).map(v=>cell(v)).join('')+'</div><div class="small muted">橙色小数字是进位：下一位乘完要加上它。</div></div>'}
+// ---- 搭配连线图 ----
+function treeDiagram(a,b,ta,tb,tell=true){let s='';const H=Math.max(a,b)*56;for(let i=0;i<a;i++){const y1=(i+.5)*H/a;s+='<text x="20" y="'+(y1+12)+'" font-size="34">'+ta[i]+'</text>';for(let j=0;j<b;j++){const y2=(j+.5)*H/b;s+='<line x1="64" y1="'+y1+'" x2="196" y2="'+y2+'" stroke="'+['#2d7dd2','#f08a24','#2f9e62','#7a5cc7'][i]+'" stroke-width="2.5"/>'}}
+  for(let j=0;j<b;j++)s+='<text x="204" y="'+((j+.5)*H/b+12)+'" font-size="34">'+tb[j]+'</text>';
+  return SV(260,H,s,'连线图')+'<div class="small muted">每件上面的，都连到下面全部 '+b+' 个。'+(tell?'一共 '+a+' × '+b+' = '+a*b+' 条线，就是 '+a*b+' 种。':'数一数一共有几条线，就是几种。')+'</div>'}
+function forkDiagram(a,b,ia,ib){return '<div style="text-align:center;font-size:30px;line-height:1.5"><div>🏠 出发</div><div>↙ 选'+ia+'（'+a+' 种）　或者　选'+ib+'（'+b+' 种）↘</div><div>🎯 到了</div></div><div class="small muted">只选一样就能到：'+a+' + '+b+' 种。</div>'}
+// ---- 骰子相对面同色 ----
+function diePairs(){const col={1:'#f6b84a',6:'#f6b84a',2:'#7bc4f0',5:'#7bc4f0',3:'#8fd19e',4:'#8fd19e'};let b='';[[1,1,0],[2,0,1],[3,1,1],[5,2,1],[4,3,1],[6,1,2]].forEach(([n,x,y])=>{b+='<rect x="'+(4+x*50)+'" y="'+(4+y*50)+'" width="48" height="48" fill="'+col[n]+'" stroke="#1f2d3d" stroke-width="2"/><text x="'+(28+x*50)+'" y="'+(37+y*50)+'" text-anchor="middle" font-size="24" font-weight="800">'+n+'</text>'});
+  return SV(210,160,b,'骰子展开')+'<div class="small muted">同一种颜色的两个面，折起来是相对的：1 和 6、2 和 5、3 和 4，加起来都是 7。</div>'}
+function netPairs(nums,ce,cf){const col=['#f6b84a','#7bc4f0','#f6b84a','#7bc4f0','#8fd19e','#8fd19e'];const s=46;let b='';const cell=(x,y,n,c)=>'<rect x="'+(4+x*s)+'" y="'+(4+y*s)+'" width="'+s+'" height="'+s+'" fill="'+c+'" stroke="#1f2d3d" stroke-width="2.5"/><text x="'+(4+x*s+s/2)+'" y="'+(4+y*s+s/2+9)+'" text-anchor="middle" font-size="26" font-weight="700">'+n+'</text>';
+  for(let i=0;i<4;i++)b+=cell(i,1,nums[i],col[i]);b+=cell(ce,0,nums[4],col[4])+cell(cf,2,nums[5],col[5]);return SV(4*s+8,3*s+8,b,'展开图')+'<div class="small muted">同一种颜色的两个面，折起来是相对的。</div>'}
+// ---- 分数长条加减、带编号的分数图 ----
+function fracSum(a,b,d,minus){return '<div style="text-align:center">'+fracBar(d,a,300,44)+'<div style="font-size:24px;font-weight:800">'+(minus?'−':'+')+'</div>'+fracBar(d,b,300,44,'#7bc4f0')+'<div style="font-size:24px;font-weight:800">=</div>'+fracBar(d,minus?a-b:a+b,300,44,'#8fd19e')+'<div class="small muted">每条都平均分成 '+d+' 份，份数（分母）不变，只是涂色的份数'+(minus?'减少':'合起来')+'。</div></div>'}
+function fracCount(d,n,tell=true){let b='';const w=(380-8)/d;for(let i=0;i<d;i++){b+='<rect x="'+(4+i*w)+'" y="4" width="'+w+'" height="50" fill="'+(i<n?AC_ORANGE:'#fff')+'" stroke="#1f2d3d" stroke-width="2.5"/><text x="'+(4+i*w+w/2)+'" y="36" text-anchor="middle" font-size="20" font-weight="800" fill="'+(i<n?'#7a3b00':'#9aa7b3')+'">'+(i+1)+'</text>'}
+  return SV(384,58,b,'数一数')+'<div class="small muted">'+(tell?'一共平均分成 <b>'+d+'</b> 份（写在下面，是分母），涂了 <b>'+n+'</b> 份（写在上面，是分子）。':'先数一共分成几份（写在下面），再数涂了几份（写在上面）。')+'</div>'}
+// ---- 身边的尺子 ----
+const FEEL_PIC={'毫米':'🪪 身份证的厚','厘米':'💅 指甲盖的宽','分米':'✋ 手掌的宽','米':'🧍 张开双臂','千米':'🚶 走 15 分钟','克':'🫘 5 粒黄豆','千克':'🍅 6 个西红柿','吨':'🐘 大象那么重'};
+function feelRow(units){return '<div class="row" style="justify-content:center">'+units.map(u=>'<span class="chip" style="font-size:17px">1 '+u+' ≈ '+FEEL_PIC[u]+'</span>').join('')+'</div>'}
+// ---- 估算数轴 ----
+function estLine(n,round){const W=520,lo=Math.min(n,round)-120,hi=Math.max(n,round)+120,X=v=>20+(v-lo)/(hi-lo)*(W-40);
+  return SV(W,90,'<line x1="10" y1="50" x2="'+(W-10)+'" y2="50" stroke="#1f2d3d" stroke-width="2"/><circle cx="'+X(n)+'" cy="50" r="8" fill="#2d7dd2"/><text x="'+X(n)+'" y="82" text-anchor="middle" font-size="17" font-weight="700" fill="#2d7dd2">'+n+' 人</text><line x1="'+X(round)+'" y1="30" x2="'+X(round)+'" y2="66" stroke="#f08a24" stroke-width="4"/><text x="'+X(round)+'" y="22" text-anchor="middle" font-size="17" font-weight="700" fill="#c26a12">'+round+'</text>','估一估')}
+
+// ---- 运算顺序：只标出第一步（不算出结果），做题前看 ----
+function exprFirst(expr){const t=tokenize(expr.replace(/-/g,'−').replace(/\*/g,'×').replace(/\//g,'÷'));const ops=allowedOps(t);let html='';
+  for(let i=0;i<t.length;i++){if(ops.includes(i+1)){html+='<span style="background:#fff0de;border-bottom:4px solid #f08a24;border-radius:6px;padding:0 4px">'+t[i]+' '+t[i+1]+' '+t[i+2]+'</span> ';i+=2}else html+=t[i]+' '}
+  const why=t.includes('(')?'有括号，先算括号里面的。':ops.some(i=>'×÷'.includes(t[i]))&&t.some(x=>'+−'.includes(x))?'有乘除也有加减：先算乘除。':'只有一种运算：从左往右。';
+  return '<div style="text-align:center;font-size:30px;font-weight:700">'+html.trim()+'</div><div style="text-align:center;color:#c26a12;font-weight:700">↑ 第一步先算橙色这里。'+why+'</div>'}
+// ---- 应用题线段图（每一类题一种画法；问题都画成红色问号）----
+const D={
+  window:(A,B,C)=>seg([{name:'窗花',parts:[{v:B,t:'第一天 '+B},{v:C,t:'第二天 '+C,c:AC_ORANGE},{v:A-B-C,t:'还剩？',q:1,dash:1}]}],{braces:[{row:0,from:0,to:A,t:'一共 '+A+' 张'}]}),
+  flowers:(A,B,K)=>seg([{name:'小明',parts:[{v:A,t:A+' 朵'}]},{name:'小红',parts:[{v:A-B,t:'？朵',c:AC_GREEN},{v:B,t:'少 '+B,dash:1}]},{name:'小军',parts:rep(K,A-B,AC_ORANGE,'和小红一样','')}],{braces:[{row:2,from:0,to:K*(A-B),t:'？朵（'+K+' 个小红那么多）',q:1}]}),
+  notebook:(N,P,Q)=>seg([{name:'花的钱',parts:rep(N,P,AC_BLUE,'本子 '+P+' 元','').concat([{v:Q,t:'文具盒 '+Q,c:AC_ORANGE}])}],{braces:[{row:0,from:0,to:N*P+Q,t:'一共？元',q:1}]}),
+  rabbit:(A,B,C)=>seg([{name:'兔子',parts:[{v:A,t:'原来 '+A},{v:B,t:'买来 '+B,c:AC_ORANGE}]},{name:'分进笼',parts:rep(C,(A+B)/C,AC_GREEN,'每笼？','')}],{braces:[{row:0,from:0,to:A+B,t:'一共？只'}]}),
+  towel:(P,Dd,N)=>seg([{name:'一条',parts:[{v:P-Dd,t:'现在？元',c:AC_GREEN},{v:Dd,t:'便宜 '+Dd,dash:1}]},{name:N+' 条',parts:rep(N,P-Dd,AC_GREEN,'一条现在的价','')}],{braces:[{row:0,from:0,to:P,t:'原价 '+P+' 元'},{row:1,from:0,to:N*(P-Dd),t:'要付？元',q:1}]}),
+  beads:(A,B,C)=>seg([{name:'红珠子',parts:[{v:B,c:AC_PINK},{v:A-B,c:'#e2574c',t:'多出来的'}]},{name:'黄珠子',parts:[{v:B,c:AC_ORANGE,t:B+' 颗'}]}],{braces:[{row:0,from:0,to:A,t:A+' 颗'}]})+'<div class="small muted">多出来的珠子，每 '+C+' 颗穿一条。</div>',
+  groups:(F,Mn,g)=>seg([{name:'全班',parts:[{v:F,t:'男生 '+F},{v:Mn,t:'女生 '+Mn,c:AC_PINK}]},{name:'分组',parts:rep((F+Mn)/g,g,AC_GREEN,'每组 '+g,'')}],{braces:[{row:1,from:0,to:F+Mn,t:'？个组',q:1}]}),
+  trees:(A,K,B)=>seg([{name:'槐树',parts:[{v:A,t:A+' 棵'}]},{name:'杨树',parts:rep(K,A,AC_GREEN,'和槐树一样','').concat([{v:B,t:'多 '+B,c:AC_ORANGE}])}],{braces:[{row:1,from:0,to:A*K+B,t:'？棵',q:1}]}),
+  band:(F,Mm,K)=>seg([{name:'乐队',parts:[{v:F,t:'女 '+F,c:AC_PINK},{v:Mm,t:'男 '+Mm}]},{name:'合唱队',parts:rep(K,F+Mm,AC_GREEN,'乐队那么多','')}],{braces:[{row:1,from:0,to:K*(F+Mm),t:'？人',q:1}]}),
+  pens:(n,k)=>seg([{name:k+' 盒',parts:rep(k,n,AC_BLUE,'每盒 '+n,'')}],{braces:[{row:0,from:0,to:n*k,t:'一共？支',q:1}]}),
+  ball:(P,N,pay)=>seg([{name:'付了',parts:rep(N,P,AC_BLUE,'每个 '+P,'').concat([{v:pay-N*P,t:'找回？',q:1,dash:1}])}],{braces:[{row:0,from:0,to:pay,t:'付了 '+pay+' 元'}]}),
+  bags:(w,n)=>seg([{name:n+' 袋',parts:rep(n,w,AC_BLUE,'每袋 '+w+' 克','')}],{braces:[{row:0,from:0,to:n*w,t:'一共？克',q:1}]}),
+  pear:(a,d,n)=>seg([{name:'苹果',parts:[{v:a,t:a+' 千克'}]},{name:'一箱梨',parts:[{v:a,c:AC_GREEN},{v:d,t:'重 '+d,c:AC_ORANGE}]},{name:n+' 箱梨',parts:rep(n,a+d,AC_GREEN,'一箱梨','')}],{braces:[{row:1,from:0,to:a+d,t:'？千克'},{row:2,from:0,to:n*(a+d),t:'？千克',q:1}]}),
+  part:(N,d,m)=>seg([{name:'全组',parts:rep(d,N/d,AC_GREY,'1 份','').map((p,i)=>i<m?Object.assign({},p,{c:AC_BLUE}):p)}],{braces:[{row:0,from:0,to:N,t:N+' 人'}]})+'<div class="small muted">平均分成 '+d+' 份，蓝色的 '+m+' 份是男生。</div>',
+};
+
 // ===== Question generators. Every answer and every typical wrong answer is computed here. =====
 // A question: {g, prompt, visual?, input:{kind,...}, answer, traps:[[value,msg]], hint, steps:[...], expr?}
 const G={};
@@ -361,16 +453,16 @@ G.m_paren=r=>{const k=RI(0,4,r);let e,ans,trap,lines,inner,iv;
 };
 // story problems with two steps (textbook p12–15 kinds). first-step-only answers are trapped.
 const STORY=[
-  r=>{const A=RI(60,99,r),B=RI(10,25,r),C=RI(10,A-B-10,r);return {t:'剪纸小组要剪 '+A+' 张窗花。第一天剪了 '+B+' 张，第二天剪了 '+C+' 张，还剩多少张没剪？',e:A+'-'+B+'-'+C,u:'张',first:['先算第一天剪完还剩几张',A+' '+M+' '+B+' = '+(A-B)],trap:[[A-B,'这是第一天剪完剩下的，第二天又剪了 '+C+' 张。']],alt:A+' '+M+' ('+B+' + '+C+')'}},
-  r=>{const A=RI(6,15,r),B=RI(2,A-2,r),K=RI(2,4,r);return {t:'小明做了 '+A+' 朵花，小红做的比小明少 '+B+' 朵，小军做的是小红的 '+K+' 倍。小军做了多少朵？',e:'('+A+'-'+B+')*'+K,u:'朵',first:['先算小红做了几朵',A+' '+M+' '+B+' = '+(A-B)],trap:[[A-B,'这是小红做的朵数，题目问的是小军。'],[A*K-B,'要先算出小红做了几朵，再乘 '+K+'，所以 '+A+' '+M+' '+B+' 要加括号。']]}},
-  r=>{const N=RI(2,5,r),P=RI(3,9,r),Q=RI(5,20,r);return {t:'小丽买了 '+N+' 个本子，每个 '+P+' 元，又买了一个文具盒，用了 '+Q+' 元。一共花了多少元？',e:N+'*'+P+'+'+Q,u:'元',first:['先算本子一共多少元',N+' × '+P+' = '+N*P],trap:[[N*P,'这是本子的钱，还有文具盒的 '+Q+' 元。']]}},
-  r=>{const C=RI(3,8,r),q=RI(3,8,r),S=C*q,A=RI(Math.ceil(S/2),S-2,r),B=S-A;return {t:'王大伯家原来有 '+A+' 只兔子，又买来 '+B+' 只。把这些兔子平均放进 '+C+' 个笼子里，每个笼子放几只？',e:'('+A+'+'+B+')/'+C,u:'只',first:['先算一共有几只兔子',A+' + '+B+' = '+S],trap:[[S,'这是兔子的总数，还要平均放进 '+C+' 个笼子。']]}},
-  r=>{const P=RI(8,15,r),D=RI(2,P-4,r),N=RI(2,5,r);return {t:'每条毛巾 '+P+' 元，今天每条便宜 '+D+' 元。妈妈买了 '+N+' 条，要付多少元？',e:'('+P+'-'+D+')*'+N,u:'元',first:['先算现在每条多少元',P+' '+M+' '+D+' = '+(P-D)],trap:[[P-D,'这是一条毛巾现在的价钱，妈妈买了 '+N+' 条。'],[P*N-D,'每一条都便宜 '+D+' 元，要先算出一条现在多少钱，再乘 '+N+'。']]}},
-  r=>{const C=RI(4,9,r),x=RI(5,9,r),y=RI(2,x-1,r),A=C*x,B=C*y;return {t:'红珠子有 '+A+' 颗，黄珠子有 '+B+' 颗，'+C+' 颗同色珠子穿一条手链。红珠子比黄珠子多穿几条？',e:'('+A+'-'+B+')/'+C,u:'条',first:['先算红珠子比黄珠子多几颗',A+' '+M+' '+B+' = '+(A-B)],trap:[[A-B,'这是多出来的珠子颗数，'+C+' 颗才穿一条。']]}},
-  r=>{const F=RI(12,20,r),Mn=RI(12,20,r),g=pick([2,3,4],r);const s=F+Mn;const F2=s%g===0?F:F+(g-s%g);return {t:'三（1）班有男生 '+F2+' 人，女生 '+Mn+' 人，每 '+g+' 人一个学习小组，一共能分成几个小组？',e:'('+F2+'+'+Mn+')/'+g,u:'个',first:['先算全班一共多少人',F2+' + '+Mn+' = '+(F2+Mn)],trap:[[F2+Mn,'这是全班人数，每 '+g+' 人一组还要再算。']]}},
+  r=>{const A=RI(60,99,r),B=RI(10,25,r),C=RI(10,A-B-10,r);return {t:'剪纸小组要剪 '+A+' 张窗花。第一天剪了 '+B+' 张，第二天剪了 '+C+' 张，还剩多少张没剪？',e:A+'-'+B+'-'+C,u:'张',first:['先算第一天剪完还剩几张',A+' '+M+' '+B+' = '+(A-B)],d:D.window(A,B,C),trap:[[A-B,'这是第一天剪完剩下的，第二天又剪了 '+C+' 张。']],alt:A+' '+M+' ('+B+' + '+C+')'}},
+  r=>{const A=RI(6,15,r),B=RI(2,A-2,r),K=RI(2,4,r);return {t:'小明做了 '+A+' 朵花，小红做的比小明少 '+B+' 朵，小军做的是小红的 '+K+' 倍。小军做了多少朵？',e:'('+A+'-'+B+')*'+K,u:'朵',first:['先算小红做了几朵',A+' '+M+' '+B+' = '+(A-B)],d:D.flowers(A,B,K),trap:[[A-B,'这是小红做的朵数，题目问的是小军。'],[A*K-B,'要先算出小红做了几朵，再乘 '+K+'，所以 '+A+' '+M+' '+B+' 要加括号。']]}},
+  r=>{const N=RI(2,5,r),P=RI(3,9,r),Q=RI(5,20,r);return {t:'小丽买了 '+N+' 个本子，每个 '+P+' 元，又买了一个文具盒，用了 '+Q+' 元。一共花了多少元？',e:N+'*'+P+'+'+Q,u:'元',first:['先算本子一共多少元',N+' × '+P+' = '+N*P],d:D.notebook(N,P,Q),trap:[[N*P,'这是本子的钱，还有文具盒的 '+Q+' 元。']]}},
+  r=>{const C=RI(3,8,r),q=RI(3,8,r),S=C*q,A=RI(Math.ceil(S/2),S-2,r),B=S-A;return {t:'王大伯家原来有 '+A+' 只兔子，又买来 '+B+' 只。把这些兔子平均放进 '+C+' 个笼子里，每个笼子放几只？',e:'('+A+'+'+B+')/'+C,u:'只',first:['先算一共有几只兔子',A+' + '+B+' = '+S],d:D.rabbit(A,B,C),trap:[[S,'这是兔子的总数，还要平均放进 '+C+' 个笼子。']]}},
+  r=>{const P=RI(8,15,r),Dc=RI(2,P-4,r),N=RI(2,5,r);return {t:'每条毛巾 '+P+' 元，今天每条便宜 '+Dc+' 元。妈妈买了 '+N+' 条，要付多少元？',e:'('+P+'-'+Dc+')*'+N,u:'元',first:['先算现在每条多少元',P+' '+M+' '+Dc+' = '+(P-Dc)],d:D.towel(P,Dc,N),trap:[[P-Dc,'这是一条毛巾现在的价钱，妈妈买了 '+N+' 条。'],[P*N-Dc,'每一条都便宜 '+Dc+' 元，要先算出一条现在多少钱，再乘 '+N+'。']]}},
+  r=>{const C=RI(4,9,r),x=RI(5,9,r),y=RI(2,x-1,r),A=C*x,B=C*y;return {t:'红珠子有 '+A+' 颗，黄珠子有 '+B+' 颗，'+C+' 颗同色珠子穿一条手链。红珠子比黄珠子多穿几条？',e:'('+A+'-'+B+')/'+C,u:'条',first:['先算红珠子比黄珠子多几颗',A+' '+M+' '+B+' = '+(A-B)],d:D.beads(A,B,C),trap:[[A-B,'这是多出来的珠子颗数，'+C+' 颗才穿一条。']]}},
+  r=>{const F=RI(12,20,r),Mn=RI(12,20,r),g=pick([2,3,4],r);const s=F+Mn;const F2=s%g===0?F:F+(g-s%g);return {t:'三（1）班有男生 '+F2+' 人，女生 '+Mn+' 人，每 '+g+' 人一个学习小组，一共能分成几个小组？',e:'('+F2+'+'+Mn+')/'+g,u:'个',first:['先算全班一共多少人',F2+' + '+Mn+' = '+(F2+Mn)],d:D.groups(F2,Mn,g),trap:[[F2+Mn,'这是全班人数，每 '+g+' 人一组还要再算。']]}},
 ];
 G.m_story=r=>{const s=pick(STORY,r)(r);const ans=ev(s.e);
-  return {g:'m_story',prompt:s.t,input:{kind:'num',unit:s.u},answer:String(ans),expr:s.e,
+  return {g:'m_story',prompt:s.t,aid:s.d,input:{kind:'num',unit:s.u},answer:String(ans),expr:s.e,
     traps:s.trap.filter(t=>t[0]!==ans&&t[0]>=0).map(t=>[String(t[0]),t[1]]),
     hint:'先想：要求问题，得先知道什么？',steps:['第一步，'+s.first[0]+'：'+s.first[1],'第二步，再算问题。','综合算式：'+sp(s.e)+' = '+ans+'（'+s.u+'）']};
 };
@@ -379,7 +471,7 @@ G.m_bug=r=>{const k=RI(0,2,r);let e,wrong,right,why;
   else if(k===1){const b=RI(2,5,r),c=RI(2,5,r),a=RI(b*c+3,40,r);e=a+' '+M+' '+b+' × '+c;wrong=[(a-b)+' × '+c,String((a-b)*c)];right=a-b*c;why='先算 '+b+' × '+c}
   else{const a=RI(50,90,r),b=RI(10,25,r),c=RI(5,15,r);e=a+' '+M+' '+b+' + '+c;wrong=[a+' '+M+' '+(b+c),String(a-b-c)];right=a-b+c;why='只有加减法要从左往右，先算 '+a+' '+M+' '+b}
   const opts=['对','不对'];
-  return {g:'m_bug',prompt:'当小老师：小算这样算，对不对？',visual:'<div class="card" style="margin:0">'+recipe([e].concat(wrong))+'</div>',input:{kind:'choice',options:opts},answer:1,
+  return {g:'m_bug',src:e,prompt:'当小老师：小算这样算，对不对？',visual:'<div class="card" style="margin:0">'+recipe([e].concat(wrong))+'</div>',input:{kind:'choice',options:opts},answer:1,
     traps:[[0,'再看一眼第一步：'+why+'。']],hint:'看看第一步算的是哪两个数。',steps:['第一步算错了，应该'+why+'。','正确的得数是 '+right+'。']};
 };
 
@@ -404,13 +496,13 @@ G.x_est=r=>{const p=RI(3,9,r);const enough=r()<.5;let n,budget;
     traps:[[1-ans,ans===0?'估一估：把 '+n+' 看成 1000，1000 × '+p+' = '+budget+'。人数比 1000 少，钱一定够。':'估一估：把 '+n+' 看成 800，800 × '+p+' = '+budget+'。人数比 800 多，钱不够。']],
     hint:'不用精确算，估一估：把人数看成整百、整千。',steps:ans===0?['把 '+n+' 往大估成 1000','1000 × '+p+' = '+budget,'真实人数比 1000 少，所以够了（精确算：'+n+' × '+p+' = '+n*p+'）']:['把 '+n+' 往小估成 800','800 × '+p+' = '+budget,'真实人数比 800 多，所以不够（精确算：'+n+' × '+p+' = '+n*p+'）']}};
 const XSTORY=[
-  r=>{const A=RI(12,40,r),K=RI(2,4,r),B=RI(3,9,r);return {t:'校园里种了 '+A+' 棵槐树，杨树比槐树的 '+K+' 倍多 '+B+' 棵。杨树有多少棵？',e:A+'*'+K+'+'+B,u:'棵',trap:[[A*K,'这是槐树的 '+K+' 倍，还要再多 '+B+' 棵。'],[A+K+B,'「几倍」要用乘法。']]}},
-  r=>{const F=RI(12,25,r),Mm=RI(12,25,r),K=RI(2,4,r);return {t:'乐队有女生 '+F+' 人，男生 '+Mm+' 人。合唱队的人数是乐队的 '+K+' 倍，合唱队有多少人？',e:'('+F+'+'+Mm+')*'+K,u:'人',trap:[[F+Mm,'这是乐队的人数，合唱队是它的 '+K+' 倍。'],[F+Mm*K,'要先算出乐队一共多少人，再乘 '+K+'。']]}},
-  r=>{const n=RI(12,45,r),k=RI(3,9,r);return {t:'一盒彩笔 '+n+' 支，'+k+' 盒一共多少支？',e:n+'*'+k,u:'支',trap:[[n+k,'几盒一共多少支，要用乘法。']]}},
-  r=>{const P=RI(12,35,r),N=RI(3,6,r),pay=Math.ceil(P*N/50)*50+50;return {t:'每个足球 '+P+' 元，买 '+N+' 个，付了 '+pay+' 元，应找回多少元？',e:pay+'-'+P+'*'+N,u:'元',trap:[[P*N,'这是足球的总价，题目问找回多少钱。']]}},
+  r=>{const A=RI(12,40,r),K=RI(2,4,r),B=RI(3,9,r);return {t:'校园里种了 '+A+' 棵槐树，杨树比槐树的 '+K+' 倍多 '+B+' 棵。杨树有多少棵？',e:A+'*'+K+'+'+B,u:'棵',d:D.trees(A,K,B),trap:[[A*K,'这是槐树的 '+K+' 倍，还要再多 '+B+' 棵。'],[A+K+B,'「几倍」要用乘法。']]}},
+  r=>{const F=RI(12,25,r),Mm=RI(12,25,r),K=RI(2,4,r);return {t:'乐队有女生 '+F+' 人，男生 '+Mm+' 人。合唱队的人数是乐队的 '+K+' 倍，合唱队有多少人？',e:'('+F+'+'+Mm+')*'+K,u:'人',d:D.band(F,Mm,K),trap:[[F+Mm,'这是乐队的人数，合唱队是它的 '+K+' 倍。'],[F+Mm*K,'要先算出乐队一共多少人，再乘 '+K+'。']]}},
+  r=>{const n=RI(12,45,r),k=RI(3,9,r);return {t:'一盒彩笔 '+n+' 支，'+k+' 盒一共多少支？',e:n+'*'+k,u:'支',d:D.pens(n,k),trap:[[n+k,'几盒一共多少支，要用乘法。']]}},
+  r=>{const P=RI(12,35,r),N=RI(3,6,r),pay=Math.ceil(P*N/50)*50+50;return {t:'每个足球 '+P+' 元，买 '+N+' 个，付了 '+pay+' 元，应找回多少元？',e:pay+'-'+P+'*'+N,u:'元',d:D.ball(P,N,pay),trap:[[P*N,'这是足球的总价，题目问找回多少钱。']]}},
 ];
 G.x_story=r=>{const s=pick(XSTORY,r)(r);const ans=ev(s.e);
-  return {g:'x_story',prompt:s.t,input:{kind:'num',unit:s.u},answer:String(ans),expr:s.e,traps:s.trap.filter(t=>t[0]!==ans).map(t=>[String(t[0]),t[1]]),
+  return {g:'x_story',prompt:s.t,aid:s.d,input:{kind:'num',unit:s.u},answer:String(ans),expr:s.e,traps:s.trap.filter(t=>t[0]!==ans).map(t=>[String(t[0]),t[1]]),
     hint:'圈出问题，想一想要先知道什么。',steps:['列式：'+sp(s.e),'= '+ans+'（'+s.u+'）']}};
 
 // ===== Generators, part 2: units, shapes, lines and angles, fractions, matching, codes =====
@@ -459,9 +551,9 @@ G.w_cmp=r=>{const [big,small,f]=pick(MASS_PAIRS,r);const a=RI(2,9,r);const k=RI(
   return {g:'w_cmp',prompt:a+' '+big+' ○ '+b+' '+small,input:{kind:'cmp'},answer:ans,traps:naive!==ans?[[naive,'单位不一样，不能只比数。'+a+' '+big+' = '+a*f+' '+small+'。']]:[],
     hint:'先变成一样的单位。',steps:[a+' '+big+' = '+a*f+' '+small,a*f+' '+small+' '+ans+' '+b+' '+small]}};
 G.w_story=r=>{const k=RI(0,1,r);
-  if(k===0){const w=pick([200,250,500],r),n=1000/w*RI(1,3,r);const tot=w*n;return {g:'w_story',prompt:'每袋盐重 '+w+' 克，'+n+' 袋盐一共重多少千克？',input:{kind:'num',unit:'千克'},answer:String(tot/1000),expr:w+'*'+n+'/1000',
+  if(k===0){const w=pick([200,250,500],r),n=1000/w*RI(1,3,r);const tot=w*n;return {g:'w_story',aid:D.bags(w,n),prompt:'每袋盐重 '+w+' 克，'+n+' 袋盐一共重多少千克？',input:{kind:'num',unit:'千克'},answer:String(tot/1000),expr:w+'*'+n+'/1000',
     traps:[[String(tot),'这是克数，题目问千克：1000 克 = 1 千克。']],hint:'先算一共多少克，再换成千克。',steps:[w+' × '+n+' = '+tot+' 克',tot+' 克 = '+tot/1000+' 千克']}}
-  const a=RI(3,9,r),d=RI(1,4,r),n=RI(2,4,r);return {g:'w_story',prompt:'一箱苹果重 '+a+' 千克，一箱梨比一箱苹果重 '+d+' 千克。'+n+' 箱梨重多少千克？',input:{kind:'num',unit:'千克'},answer:String((a+d)*n),expr:'('+a+'+'+d+')*'+n,
+  const a=RI(3,9,r),d=RI(1,4,r),n=RI(2,4,r);return {g:'w_story',aid:D.pear(a,d,n),prompt:'一箱苹果重 '+a+' 千克，一箱梨比一箱苹果重 '+d+' 千克。'+n+' 箱梨重多少千克？',input:{kind:'num',unit:'千克'},answer:String((a+d)*n),expr:'('+a+'+'+d+')*'+n,
     traps:[[String(a+d),'这是一箱梨的重量，有 '+n+' 箱哦。'],[String(a*n+d),'要先算一箱梨多重，再乘 '+n+'。']],hint:'先算一箱梨有多重。',steps:['一箱梨：'+a+' + '+d+' = '+(a+d)+' 千克',n+' 箱梨：'+(a+d)+' × '+n+' = '+(a+d)*n+' 千克']}};
 
 // ---------- 观察物体 ----------
@@ -481,7 +573,7 @@ G.o_fact=r=>{const [t,a,why]=pick(CUBE_FACTS,r);return {g:'o_fact',prompt:'对�
 G.o_net=r=>{const nums=shuffle([1,2,3,4,5,6],r);const ce=RI(0,3,r),cf=RI(0,3,r);const pairs=[[0,2],[1,3],[4,5]];
   const ask=RI(0,5,r);const opp=pairs.find(p=>p.includes(ask));const other=opp[0]===ask?opp[1]:opp[0];
   const neighbor=ask<4?(ask===0||ask===2?1:0):(ce===cf?(ce+2)%4:ce);const near=nums[neighbor]===nums[other]?nums[(neighbor+1)%4]:nums[neighbor];
-  return {g:'o_net',prompt:'把这个展开图折成正方体，和 '+nums[ask]+' 相对的面是几？',visual:crossNet(nums,ce,cf),input:{kind:'num'},answer:String(nums[other]),
+  return {g:'o_net',meta:{nums,ce,cf},prompt:'把这个展开图折成正方体，和 '+nums[ask]+' 相对的面是几？',visual:crossNet(nums,ce,cf),input:{kind:'num'},answer:String(nums[other]),
     traps:[[String(near),'挨着的两个面折起来会相邻。中间那一排，隔一个的两个面才相对。']],hint:'中间那一排四个面，隔一个的两个相对；上下各伸出的那两个面相对。',steps:['中间一排：第 1 和第 3 个相对，第 2 和第 4 个相对','上面伸出的和下面伸出的相对','所以 '+nums[ask]+' 的对面是 '+nums[other]]}};
 
 // ---------- 线和角 ----------
@@ -493,7 +585,7 @@ const LINE_FACTS=[['射线有几个端点？',['0 个','1 个','2 个'],1],['线
 G.a_end=r=>{const [t,opts,a]=pick(LINE_FACTS,r);return {g:'a_end',prompt:t,input:{kind:'choice',options:opts},answer:a,traps:opts.map((o,i)=>[i,'线段两头停住，可以量；射线、直线会一直延伸下去，没有尽头，所以量不出长度。']).filter(t=>t[0]!==a),
   hint:'线段两个端点，射线一个，直线没有。',steps:['线段：2 个端点，可以量长度','射线：1 个端点，直线：0 个端点，都无限长，不能量']}};
 G.a_angle=r=>{const k=RI(0,2,r);const deg=k===0?RI(25,65,r):k===1?90:RI(115,160,r);const rot=k===0?RI(0,40,r):k===2?RI(0,175-deg,r):0;const opts=['锐角','直角','钝角'];const ans=k;
-  return {g:'a_angle',prompt:'这是什么角？',visual:angleSVG(deg,140,140,rot,{cx:k===2?175:110}),input:{kind:'choice',options:opts},answer:ans,
+  return {g:'a_angle',meta:{deg,rot,cx:k===2?175:110},prompt:'这是什么角？',visual:angleSVG(deg,140,140,rot,{cx:k===2?175:110}),input:{kind:'choice',options:opts},answer:ans,
     traps:opts.map((o,i)=>[i,'拿三角尺上的直角比一比：比直角小是锐角，和直角一样是直角，比直角大是钝角。']).filter(t=>t[0]!==ans),hint:'用三角尺上的直角比一比。',steps:['用三角尺的直角去比','这个角'+(k===0?'比直角小，是锐角':k===1?'和直角一样大，是直角':'比直角大，是钝角')]}};
 G.a_side=r=>{if(r()<.5){const t=pick([['把角的两条边画长一些，角就变大了。',1],['角的大小和边的长短没有关系。',0],['张口越大，角就越大。',0],['两条边越短，角越小。',1]],r);
     return {g:'a_side',prompt:'对还是不对？<br>'+t[0],input:{kind:'choice',options:['对','不对']},answer:t[1],traps:[[1-t[1],'角的大小只看两条边张开得有多大，和边的长短没关系。']],hint:'想一想扇子：张开越大，角越大。',steps:['角的大小只和张口大小有关，和边的长短无关。']}}
@@ -522,7 +614,7 @@ G.f_addsub=r=>{const k=RI(0,2,r);const d=RI(4,10,r);let a,b,res,txt,traps=[];
   if(k===0){a=RI(1,d-2,r);b=RI(1,d-1-a,r);res=(a+b)+'/'+d;txt=F(a,d)+' + '+F(b,d)+' =';traps=[[(a+b)+'/'+(2*d),'分母是平均分的份数，份数没变，分母不用加。只把分子相加。']]}
   else if(k===1){a=RI(2,d-1,r);b=RI(1,a-1,r);res=(a-b)+'/'+d;txt=F(a,d)+' − '+F(b,d)+' =';}
   else{a=RI(1,d-1,r);res=(d-a)+'/'+d;txt='1 − '+F(a,d)+' =';traps=[[(a-1)+'/'+d,'把 1 看成 '+F(d,d)+'，再减。'],[(1-a)+'/'+(1-d),'把 1 看成 '+F(d,d)+'。']]}
-  return {g:'f_addsub',prompt:txt,input:{kind:'frac'},answer:res,traps:traps.filter(t=>t[0]!==res&&!t[0].includes('-')),hint:k===2?'1 可以看成 '+F(d,d)+'。':'分母不变，分子相加减。',
+  return {g:'f_addsub',meta:{a,b,d,k},prompt:txt,input:{kind:'frac'},answer:res,traps:traps.filter(t=>t[0]!==res&&!t[0].includes('-')),hint:k===2?'1 可以看成 '+F(d,d)+'。':'分母不变，分子相加减。',
     steps:k===2?['1 = '+F(d,d),F(d,d)+' − '+F(a,d)+' = '+F(d-a,d)]:['分母不变：还是 '+d,'分子'+(k===0?'相加：'+a+' + '+b+' = '+(a+b):'相减：'+a+' − '+b+' = '+(a-b)),'得 '+F(+res.split('/')[0],d)]}};
 G.f_part=r=>{const d=RI(2,6,r),each=RI(2,6,r),N=d*each,m=(d>2&&r()<.5)?RI(2,d-1,r):1;const ans=each*m;const em=pick(['🍎','🍐','⭐','🍓','🌸'],r);
   return {g:'f_part',prompt:N+' 个'+(em==='⭐'?'星星':em==='🌸'?'花':'水果')+'，平均分成 '+d+' 份。它的 '+F(m,d)+' 是几个？',visual:dotGroups(N,d,0,em),input:{kind:'num'},answer:String(ans),expr:N+'/'+d+'*'+m,
@@ -531,11 +623,11 @@ G.f_part=r=>{const d=RI(2,6,r),each=RI(2,6,r),N=d*each,m=(d>2&&r()<.5)?RI(2,d-1,
 
 // ---------- 搭配 ----------
 G.d_mul=r=>{let a,b;do{a=RI(2,4,r);b=RI(2,4,r)}while(a*b===a+b);const tops=['👕','👚','🧥','🎽'].slice(0,a).join(' '),bots=['👖','🩳','👗','🩱'].slice(0,b).join(' ');
-  return {g:'d_mul',prompt:'有 '+a+' 件上衣、'+b+' 条下装。一件上衣配一条下装，一共有几种穿法？',visual:'<div style="font-size:34px;text-align:center">上衣：'+tops+'<br>下装：'+bots+'</div>',input:{kind:'num'},answer:String(a*b),expr:a+'*'+b,
+  return {g:'d_mul',meta:{a,b},prompt:'有 '+a+' 件上衣、'+b+' 条下装。一件上衣配一条下装，一共有几种穿法？',visual:'<div style="font-size:34px;text-align:center">上衣：'+tops+'<br>下装：'+bots+'</div>',input:{kind:'num'},answer:String(a*b),expr:a+'*'+b,
     traps:[[String(a+b),'要分两步：先选上衣，再选下装。每件上衣都能配 '+b+' 条下装，要用乘法。']],hint:'先拿第一件上衣，它能配几条下装？',steps:['每件上衣都能配 '+b+' 条下装',a+' 件上衣：'+a+' × '+b+' = '+a*b+'（种）']}};
-G.d_addmul=r=>{let a,b;do{a=RI(2,4,r);b=RI(2,4,r)}while(a*b===a+b);if(r()<.5)return {g:'d_addmul',prompt:'去动物园，可以坐 '+a+' 路不同的公交车，也可以坐 '+b+' 条不同的地铁线，选一种就能到。一共有几种去法？',input:{kind:'num'},answer:String(a+b),expr:a+'+'+b,
+G.d_addmul=r=>{let a,b;do{a=RI(2,4,r);b=RI(2,4,r)}while(a*b===a+b);if(r()<.5)return {g:'d_addmul',meta:{a,b,add:1},prompt:'去动物园，可以坐 '+a+' 路不同的公交车，也可以坐 '+b+' 条不同的地铁线，选一种就能到。一共有几种去法？',input:{kind:'num'},answer:String(a+b),expr:a+'+'+b,
     traps:[[String(a*b),'坐公交或者坐地铁，只选一样就到了，一步完成，所以用加法。']],hint:'只选一样就能到，还是要分两步选？',steps:['选一种交通工具就能到：一步完成','用加法：'+a+' + '+b+' = '+(a+b)+'（种）']};
-  return {g:'d_addmul',prompt:'早餐有 '+a+' 种主食和 '+b+' 种饮料，选一种主食配一种饮料，一共有几种搭配？',input:{kind:'num'},answer:String(a*b),expr:a+'*'+b,traps:[[String(a+b),'要先选主食、再选饮料，分两步，用乘法。']],hint:'要分两步选，还是选一样就行？',steps:['先选主食，再选饮料：分两步','用乘法：'+a+' × '+b+' = '+a*b+'（种）']}};
+  return {g:'d_addmul',meta:{a,b,add:0},prompt:'早餐有 '+a+' 种主食和 '+b+' 种饮料，选一种主食配一种饮料，一共有几种搭配？',input:{kind:'num'},answer:String(a*b),expr:a+'*'+b,traps:[[String(a+b),'要先选主食、再选饮料，分两步，用乘法。']],hint:'要分两步选，还是选一样就行？',steps:['先选主食，再选饮料：分两步','用乘法：'+a+' × '+b+' = '+a*b+'（种）']}};
 G.d_digits=r=>{const ds=shuffle([1,2,3,4,5,6,7,8,9],r).slice(0,3).sort((x,y)=>x-y);
   return {g:'d_digits',prompt:'用 '+ds.join('、')+' 这三个数字，组成没有重复数字的两位数，一共能组成几个？',input:{kind:'num'},answer:'6',expr:'3*2',
     traps:[['3','每个数字都能当十位，十位定好后，个位还有 2 种选法。'],['9','不能有重复数字，像 '+ds[0]+ds[0]+' 这样的不算。']],hint:'先定十位：十位是 '+ds[0]+' 时，个位可以是几？',
@@ -770,7 +862,45 @@ const ISLANDS=[
   levels:[['d_mul','d_addmul','d_mul','d_addmul','d_mul','d_addmul'],['d_addmul','d_digits','d_mul','d_addmul','d_digits','d_mul']]},
 ];
 const islandById=id=>ISLANDS.find(i=>i.id===id);
-function makeQ(spec,r=rnd){const [g,o]=String(spec).split(':');const opts=g==='x_vert'&&o?{three:o==='3'}:{};return G[g](r,opts)}
+function makeQ(spec,r=rnd){const [g,o]=String(spec).split(':');const opts=g==='x_vert'&&o?{three:o==='3'}:{};return withAid(G[g](r,opts))}
+// ---------- pictures for every hard question: aid = before answering (never shows the answer), worked = after a miss ----
+const LEN_U=['千米','米','分米','厘米','毫米'],LEN_S=[1000,10,10,10],MASS_U=['吨','千克','克'],MASS_S=[1000,1000];
+const plainOf=h=>String(h).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+const svgOnly=h=>h.indexOf('<div')>0?h.slice(0,h.indexOf('<div')):h;
+const RULE_CARD='<div class="notice" style="font-size:19px;color:var(--ink)">🚦 运算顺序：<b>① 有括号先算括号里</b> → <b>② 再算乘除</b> → <b>③ 最后算加减</b>。同一级的，从左往右。</div>';
+const TIP=t=>'<div class="notice" style="font-size:19px;color:var(--ink)">'+t+'</div>';
+function ladderFor(from,to){const U=LEN_U.includes(from)&&LEN_U.includes(to)?LEN_U:MASS_U,St=U===LEN_U?LEN_S:MASS_S;return U.includes(from)&&U.includes(to)&&from!==to?ladderMini(U,St,U.indexOf(from),U.indexOf(to)):''}
+function aidFor(q){const p=plainOf(q.prompt),n=(p.match(/\d+/g)||[]).map(Number),m=q.meta||{};let aid='',worked='';
+  const units=p.match(/千米|分米|厘米|毫米|米|千克|吨|克/g)||[];
+  switch(q.g){
+    case 'k_add20':if(p.includes('+')){aid=worked=tenFrame(n[0],n[1])+'<div class="small muted">蓝色是 '+n[0]+'，橙色是 '+n[1]+'。先把第一个框填满 10 个，再看多出来几个。</div>'}else{const t=n[0]-10;aid=numberJump(n[0],[-t,-(n[1]-t)],true)+'<div class="small muted">把 '+n[1]+' 拆开：先减 '+t+'，正好到 10；再把剩下的那部分减掉。</div>';worked=numberJump(n[0],[-t,-(n[1]-t)])}break;
+    case 'k_mul':aid=svgOnly(arrayDots(n[0],n[1],false))+'<div class="small muted">'+n[0]+' 行，每行 '+n[1]+' 个。一行一行地数，每多一行就多 '+n[1]+' 个，也可以背口诀。</div>';worked=arrayDots(n[0],n[1],true);break;
+    case 'k_div':aid=svgOnly(arrayDots(n[0]/n[1],n[1],false))+'<div class="small muted">'+n[0]+' 个点，每行 '+n[1]+' 个。数一数一共有几行？</div>';worked=arrayDots(n[0]/n[1],n[1],true);break;
+    case 'k_2dig':{const pl=p.includes('+'),t=Math.floor(n[1]/10)*10,o=n[1]%10,j=pl?[t,o]:[-t,-o];aid=numberJump(n[0],j,true)+'<div class="small muted">先'+(pl?'加':'减')+'整十 '+t+'，再'+(pl?'加':'减')+'个位 '+o+'。</div>';worked=numberJump(n[0],j);break}
+    case 'k_tens':case 'x_oral':aid=worked=blocksMini(n[0],n[1]);break;
+    case 'm_same':case 'm_muldiv':case 'm_paren':aid=exprFirst(q.expr);worked=exprSteps(q.expr);break;
+    case 'm_first':{const e=(p.match(/计算 (.+)，第一步/)||[])[1];aid=RULE_CARD;worked=e?exprSteps(e):'';break}
+    case 'm_bug':aid=RULE_CARD;worked=exprSteps(q.src);break;
+    case 'x_vert':case 'x_zero':if(q.input.kind==='vert'){aid=q.input.a<1000?blocksMini(q.input.a,q.input.b):'';worked=vertMini(q.input.a,q.input.b)}else{aid=worked=blocksMini(n[0],n[1])+'<div class="small muted">'+n[0]+' 就是 '+n[0]/10+' 个十。</div>'}break;
+    case 'l_conv':case 'l_conv2':case 'w_conv':case 'l_cmp':case 'w_cmp':case 'l_calc':aid=worked=ladderFor(units[0],units[units.length-1]);break;
+    case 'l_unit':aid=worked=feelRow(['毫米','厘米','分米','米','千米']);break;
+    case 'w_unit':aid=worked=feelRow(['克','千克','吨']);break;
+    case 'x_est':aid=worked=estLine(n[0],n[2]/n[1])+'<div class="small muted">橙色线是好算的整百数。人数在它的哪一边？</div>';break;
+    case 'a_angle':aid=worked=angleSVG(m.deg,140,140,m.rot,{cx:m.cx,ruler:true})+'<div class="small muted">蓝色三角是三角尺的直角，拿它和这个角比一比。</div>';break;
+    case 'a_side':aid=worked='<div class="row" style="justify-content:center">'+angleSVG(50,70,70,10)+angleSVG(50,150,150,10)+'</div><div class="small muted">两个角张开得一样大，只是边一短一长：它们一样大。</div>';break;
+    case 'a_line':case 'a_end':aid=worked='<div style="text-align:center">'+['seg','ray','line'].map(k=>'<div><b>'+({seg:'线段：2 个端点',ray:'射线：1 个端点',line:'直线：没有端点'})[k]+'</b><br>'+lineKind(k,200)+'</div>').join('')+'</div>';break;
+    case 'f_read':{const [a,d]=q.answer.split('/').map(Number);aid=fracCount(d,a,false);worked=fracCount(d,a,true);break}
+    case 'f_equal':aid=worked=TIP('「平均分」就是<b>每一份一样大</b>。两份不一样大，就不能说是二分之一。');break;
+    case 'f_addsub':aid=worked=m.k===2?TIP('1 就是 '+m.d+' 份都涂满。')+fracSum(m.d,m.a,m.d,true):fracSum(m.a,m.b,m.d,m.k===1);break;
+    case 'd_mul':aid=treeDiagram(m.a,m.b,['👕','👚','🧥','🎽'],['👖','🩳','👗','🩱'],false);worked=treeDiagram(m.a,m.b,['👕','👚','🧥','🎽'],['👖','🩳','👗','🩱'],true);break;
+    case 'd_addmul':if(m.add){aid=worked=forkDiagram(m.a,m.b,'公交','地铁')}else{aid=treeDiagram(m.a,m.b,['🍞','🥟','🍙','🥯'],['🥛','🧃','🍵','🥤'],false);worked=treeDiagram(m.a,m.b,['🍞','🥟','🍙','🥯'],['🥛','🧃','🍵','🥤'],true)}break;
+    case 'd_digits':aid=worked=TIP('先定十位：十位可以是这 3 个数字里的任何一个。十位定好以后，个位只能从<b>剩下的 2 个</b>里选。');break;
+    case 'o_dice':aid=TIP('骰子相对的两个面，点数加起来都是 <b>7</b>。上面是 '+n[1]+'，想一想：'+n[1]+' + ? = 7。')+dieFace(n[1],70);worked=diePairs();break;
+    case 'o_net':aid=TIP('折的时候，中间那一排会围成一圈：<b>隔一个的两个面相对</b>；上面、下面伸出来的两个面，一个当盖子一个当底，它们相对。');worked=netPairs(m.nums,m.ce,m.cf);break;
+    case 'c_decode':{const code=(p.match(/\d{6}/)||[''])[0];aid=worked=code?'<div style="text-align:center;font-size:40px;font-weight:800;letter-spacing:4px"><span style="color:#2d7dd2">'+code.slice(0,2)+'</span> | <span style="color:#2f9e62">'+code.slice(2,4)+'</span> | <span style="color:#f08a24">'+code.slice(4)+'</span></div><div class="small muted" style="text-align:center">两位两位地分开：蓝色是年份，绿色是班级，橙色是号数。</div>':'';break}
+  }
+  return {aid,worked}}
+function withAid(q){const x=aidFor(q);if(!q.aid&&x.aid)q.aid=x.aid;q.worked=x.worked||q.aid||'';return q}
 function levelKey(id,n){return id+'#'+n}
 function islandStars(id){return [0,1].reduce((s,n)=>s+((S.levels[levelKey(id,n)]||{}).stars||0),0)}
 
@@ -789,11 +919,12 @@ VIEWS.lab=arg=>{const [id,k]=arg.split('|');const isl=islandById(id),lab=LAB[k];
   lab.render($('#labbox'));S.seen['lab:'+k]=(S.seen['lab:'+k]||0)+1;save();
 };
 VIEWS.types=id=>{const isl=islandById(id);
-  $('#main').innerHTML='<h1>🎁 '+isl.name+' · 题型宝箱</h1><p class="muted">点开一个宝箱，看小算怎么想。看完可以自己练两道。</p>'+isl.types.map((t,i)=>{const q=G[t.gen](seeded(101+i*7+isl.unit*31),t.opts||{});
+  $('#main').innerHTML='<h1>🎁 '+isl.name+' · 题型宝箱</h1><p class="muted">点开一个宝箱，看小算怎么想。看完可以自己练两道。</p>'+isl.types.map((t,i)=>{const q=withAid(G[t.gen](seeded(101+i*7+isl.unit*31),t.opts||{}));
     return '<div class="card"><div class="row" style="justify-content:space-between"><h3>📦 '+t.name+'</h3><button class="speak" data-say="'+esc(t.name+'。'+t.think.join('。'))+'">🔊</button></div>'+
       '<div class="notice" style="font-size:19px;color:var(--ink)">'+t.think.map((s,j)=>'<b>'+(j+1)+'.</b> '+s).join('　')+'</div>'+
       '<p><b>例题：</b>'+q.prompt+'</p>'+(q.visual?'<div class="visual">'+q.visual+'</div>':'')+(q.input.kind==='choice'?'<div class="small muted">选项：'+q.input.options.map(o=>q.input.pics?'图':o).join(' / ')+'</div>':'')+
-      '<ol class="steps">'+q.steps.map(s=>'<li class="hide">'+s+'</li>').join('')+'<li class="hide">答案：'+showAnswer(q)+'</li></ol>'+
+      (q.aid?'<div class="card" style="margin:8px 0;padding:10px"><div class="small muted">🖼️ 看图想一想</div><div class="visual" style="display:block">'+q.aid+'</div></div>':'')+
+      '<ol class="steps">'+q.steps.map(s=>'<li class="hide">'+s+'</li>').join('')+(q.worked&&q.worked!==q.aid?'<li class="hide"><div class="visual" style="display:block">'+q.worked+'</div></li>':'')+'<li class="hide">答案：'+showAnswer(q)+'</li></ol>'+
       '<button class="big-btn orange" data-go="quest" data-arg="'+id+'|t'+i+'">轮到我：练两道</button></div>'}).join('')+'<div class="row" style="justify-content:center"><button class="big-btn ghost" data-go="island" data-arg="'+id+'">回到'+isl.name+'</button></div>';
   $('#main').onclick=e=>{const li=e.target.closest('li.hide');if(li){li.classList.remove('hide');ding()}};
 };
@@ -811,11 +942,14 @@ function nextQ(first){if(!first)Q.i++;if(Q.i>=Q.qs.length)return finishQuest();
   const go2=()=>{Q.cur={q:Q.qs[Q.i],tries:0,val:emptyVal(Q.qs[Q.i]),focus:0,t0:Date.now(),carry:{}};renderQ()};
   if(!first&&timeUp())restBreak(go2);else go2()}
 function emptyVal(q){const k=q.input.kind;return k==='frac'?['','']:k==='nums'?q.input.labels.map(()=>''):''}
+const keepFb=()=>($('#fb')?$('#fb').innerHTML:'').replace(/pop/g,''); // re-render without replaying the pop animation
 function renderQ(fb=''){const c=Q.cur,q=c.q;
   const dots='<div class="dots">'+Q.qs.map((_,i)=>'<i class="'+(i<Q.i?(Q.results[i]===1?'ok':'half'):i===Q.i?'now':'')+'"></i>').join('')+'</div>';
   $('#main').innerHTML='<div class="qhead"><span>'+esc(Q.title)+'</span>'+dots+'</div><div class="qcard"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div class="prompt" style="flex:1">'+q.prompt+'</div><button class="speak" id="sayq" aria-label="读题">🔊</button></div>'+
-    (q.visual?'<div class="visual">'+q.visual+'</div>':'')+(()=>{const ih=inputHTML(q,c),cut=ih.indexOf('<div class="keypad">');const f='<div id="fb">'+fb+'</div>';return cut<0?ih+f:ih.slice(0,cut)+f+ih.slice(cut)})()+'</div>';
-  $('#sayq').onclick=()=>say(q.prompt);bindInput();
+    (q.visual?'<div class="visual">'+q.visual+'</div>':'')+
+    (q.aid?'<div style="text-align:center;margin:6px 0"><button class="pill'+(c.showAid?' on':'')+'" id="aidbtn">🖼️ '+(c.showAid?'收起图':'看图想一想')+'</button></div>'+(c.showAid?'<div class="card" style="margin:6px 0;padding:10px;background:#fffdf2"><div class="visual" style="display:block">'+q.aid+'</div></div>':''):'')+
+    (()=>{const ih=inputHTML(q,c),cut=ih.indexOf('<div class="keypad">');const f='<div id="fb">'+fb+'</div>';return cut<0?ih+f:ih.slice(0,cut)+f+ih.slice(cut)})()+'</div>';
+  $('#sayq').onclick=()=>say(q.prompt);const ab=$('#aidbtn');if(ab)ab.onclick=()=>{c.showAid=!c.showAid;c.aided=true;renderQ(keepFb())};bindInput();
 }
 function inputHTML(q,c){const k=q.input.kind,dis=c.done?' disabled':'';
   if(k==='choice')return '<div class="choices'+(q.input.pics?' pics':'')+'">'+q.input.options.map((o,i)=>'<button data-c="'+i+'"'+dis+'>'+o+'</button>').join('')+'</div>';
@@ -839,33 +973,39 @@ function vertHTML(q,c){const a=String(q.input.a),b=String(q.input.b),plen=String
 function keypadHTML(){return '<div class="keypad">'+[1,2,3,4,5,6,7,8,9,0].map(n=>'<button data-k="'+n+'">'+n+'</button>').join('')+'<button class="del" data-k="del">⌫ 擦</button><button class="del" data-k="clr">清空</button><button class="ok" data-k="ok">✓ 好了</button></div>'}
 function bindInput(){const c=Q.cur,q=c.q;
   $('#main').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{if(c.done)return;submit(q.input.kind==='choice'?+b.dataset.c:b.dataset.c,b)});
-  $('#main').querySelectorAll('[data-f]').forEach(s=>s.onclick=()=>{c.focus=+s.dataset.f;renderQ($('#fb').innerHTML)});
-  $('#main').querySelectorAll('[data-carry]').forEach(s=>s.onclick=()=>{const i=s.dataset.carry;c.carry[i]=((+c.carry[i]||0)+1)%9||'';renderQ($('#fb').innerHTML)});
+  $('#main').querySelectorAll('[data-f]').forEach(s=>s.onclick=()=>{c.focus=+s.dataset.f;renderQ(keepFb())});
+  $('#main').querySelectorAll('[data-carry]').forEach(s=>s.onclick=()=>{const i=s.dataset.carry;c.carry[i]=((+c.carry[i]||0)+1)%9||'';renderQ(keepFb())});
   $('#main').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{if(c.done)return;const k=b.dataset.k,kind=q.input.kind;
     if(k==='ok'){const v=c.val;if(kind==='frac'){if(!v[0]||!v[1]){c.focus=v[0]?1:0;renderQ('<div class="fb try"><div class="txt">分子和分母都要填哦。</div></div>');return}submit(v[0]+'/'+v[1])}else{if(v==='')return;submit(v)}return}
     const edit=s=>k==='del'?s.slice(0,-1):k==='clr'?'':(s.length<6?s+k:s);
     if(kind==='frac'){c.val[c.focus]=edit(c.val[c.focus]);if(k!=='del'&&k!=='clr'&&c.focus===0&&c.val[1]==='')c.focus=1}
     else if(kind==='vert'){c.val=k==='del'?c.val.slice(1):k==='clr'?'':(c.val.length<String(+q.answer).length+1?k+c.val:c.val)}
     else c.val=edit(c.val);
-    renderQ($('#fb').innerHTML)});
+    renderQ(keepFb())});
 }
 function norm(q,v){const k=q.input.kind;if(k==='num'||k==='vert')return String(+v);if(k==='frac'){const [n,d]=String(v).split('/').map(Number);return n+'/'+d}return v}
 function trapFor(q,v){const t=q.traps.find(t=>String(t[0])===String(norm(q,v))||t[0]===v);return t?t[1]:''}
 function submit(v,btn){const c=Q.cur,q=c.q;const ok=String(norm(q,v))===String(q.answer)||v===q.answer;c.tries++;
   if(btn)btn.classList.add('sel');
   if(ok){c.done=true;const first=c.tries===1;Q.results[Q.i]=first?1:.5;Q.gems+=1;addGems(1);ding();if(first&&Q.results.filter(x=>x===1).length%3===0)confetti();
-    logEvent({g:q.g,isl:Q.island,ok1:first,ok2:!first,trap:first?undefined:c.trap1,tm:!first&&c.trap1>=0?q.traps[c.trap1][1].slice(0,40):'',ms:Date.now()-c.t0});
+    logEvent({g:q.g,isl:Q.island,aided:!!c.aided,ok1:first,ok2:!first,trap:first?undefined:c.trap1,tm:!first&&c.trap1>=0?q.traps[c.trap1][1].slice(0,40):'',ms:Date.now()-c.t0});
     renderQ('<div class="fb good pop">'+mascot('cheer',64)+'<div class="txt"><b>'+pick(first?['答对了！','太棒了！','完全正确！','你真行！']:['这次对了！','改对了，真棒！','对啦，你坚持下来了！'])+'</b> 💎+1'+
-      '<details style="margin-top:6px"><summary class="small">看看小算的想法</summary><ol class="steps">'+q.steps.map(s=>'<li>'+s+'</li>').join('')+'</ol></details>'+
+      '<details style="margin-top:6px"><summary class="small">看看小算的想法</summary>'+(q.worked?'<div class="visual" style="display:block">'+q.worked+'</div>':'')+'<ol class="steps">'+q.steps.map(s=>'<li>'+s+'</li>').join('')+'</ol></details>'+
       '<div style="margin-top:8px"><button class="big-btn" id="nextq">下一题 ➡</button></div></div></div>');$('#nextq').onclick=()=>nextQ();return}
   const trap=trapFor(q,v);
   if(c.tries===1){c.trap1=trap?q.traps.findIndex(t=>t[1]===trap):-1;soft();c.val=emptyVal(q);c.focus=0;c.carry={};
-    renderQ('<div class="fb try pop">'+mascot('think',64)+'<div class="txt"><b>差一点点！</b><p>'+(trap||q.hint)+'</p><button class="big-btn orange" id="again">好，我再试一次</button></div></div>');
-    $('#again').onclick=()=>{renderQ('<div class="fb try"><div class="txt small">💡 '+q.hint+'</div></div>')};return}
-  c.done=true;Q.results[Q.i]=0;logEvent({g:q.g,isl:Q.island,ok1:false,ok2:false,trap:c.trap1,tm:c.trap1>=0?q.traps[c.trap1][1].slice(0,40):'',ms:Date.now()-c.t0});
-  renderQ('<div class="fb learn pop">'+mascot('happy',64)+'<div class="txt"><b>我们一起来看看。</b>'+(trap?'<p>'+trap+'</p>':'')+'<ol class="steps">'+q.steps.map(s=>'<li>'+s+'</li>').join('')+'</ol><p>答案是 <b>'+showAnswer(q)+'</b>。</p><button class="big-btn blue" id="nextq">我明白了 ➡</button></div></div>');
+    c.trapMsg=trap||q.hint;c.stepN=0;if(q.aid)c.showAid=true;tryFb();return}
+  c.done=true;Q.results[Q.i]=0;logEvent({g:q.g,isl:Q.island,aided:!!c.aided,ok1:false,ok2:false,trap:c.trap1,tm:c.trap1>=0?q.traps[c.trap1][1].slice(0,40):'',ms:Date.now()-c.t0});
+  renderQ('<div class="fb learn pop">'+mascot('happy',64)+'<div class="txt"><b>我们一起来看看。</b>'+(trap?'<p>'+trap+'</p>':'')+(q.worked?'<div class="visual" style="display:block">'+q.worked+'</div>':'')+'<ol class="steps">'+q.steps.map(s=>'<li>'+s+'</li>').join('')+'</ol><p>答案是 <b>'+showAnswer(q)+'</b>。</p><button class="big-btn blue" id="nextq">我明白了 ➡</button></div></div>');
   $('#nextq').onclick=()=>nextQ();
 }
+// the "try again" panel: one sentence, the picture (opened above), and steps revealed one tap at a time (never the last one)
+function tryFb(){const c=Q.cur,q=c.q,maxN=Math.max(0,q.steps.length-1),shown=q.steps.slice(0,Math.min(c.stepN,maxN));
+  const list=shown.length?'<ol class="steps">'+shown.map(s=>'<li>'+s+'</li>').join('')+'</ol>':'';
+  renderQ('<div class="fb try pop">'+mascot('think',64)+'<div class="txt"><b>差一点点！</b><p>'+c.trapMsg+'</p>'+(q.aid?'<p class="small muted">⬆ 上面的图能帮你想。</p>':'')+list+
+    '<div class="row">'+(c.stepN<maxN?'<button class="big-btn blue" id="stepbtn">👣 '+(c.stepN?'再来一步':'一步一步来')+'</button>':'')+'<button class="big-btn orange" id="again">好，我再试一次</button></div></div></div>');
+  const sb=$('#stepbtn');if(sb)sb.onclick=()=>{c.stepN++;c.aided=true;ding();tryFb()};
+  $('#again').onclick=()=>{renderQ('<div class="fb try"><div class="txt small">💡 '+q.hint+list+'</div></div>')}}
 function finishQuest(){const first=Q.results.filter(x=>x===1).length,n=Q.qs.length;const stars=first>=n-1?3:first>=Math.ceil(n/2)?2:1;
   if(Q.key){const old=S.levels[Q.key]||{};S.levels[Q.key]={stars:Math.max(old.stars||0,stars),plays:(old.plays||0)+1,last:Date.now()};save()}
   fanfare();if(stars===3)confetti();
@@ -884,7 +1024,7 @@ VIEWS.kousuan=()=>{
     '<p class="notice">💡 算的时候想一想小算教的办法：凑十、想加算减、背口诀。慢慢算对，比快更重要。</p>';
 };
 let KR=null;
-VIEWS.ksrun=id=>{const k=KS.find(x=>x.id===id);KR={id,k,i:0,wrong:0,t0:Date.now(),qs:Array.from({length:10},()=>G[id](rnd)),val:'',copy:false};ksQ()};
+VIEWS.ksrun=id=>{const k=KS.find(x=>x.id===id);KR={id,k,i:0,wrong:0,t0:Date.now(),qs:Array.from({length:10},()=>withAid(G[id](rnd))),val:'',copy:false};ksQ()};
 function ksQ(fb=''){if(KR.i>=10)return ksEnd();const q=KR.qs[KR.i],sec=Math.round((Date.now()-KR.t0)/1000);
   $('#main').innerHTML='<div class="qhead"><span>'+KR.k.ico+' '+KR.k.name+'</span><span>第 '+(KR.i+1)+' / 10 题 · ⏱ '+sec+' 秒</span></div><div class="qcard" style="text-align:center"><div class="prompt" style="font-size:44px">'+q.prompt+' <span class="slot on" style="font-size:40px">'+esc(KR.val)+'</span></div>'+
     '<div id="fb">'+fb+'</div>'+keypadHTML()+'</div>';
@@ -893,7 +1033,7 @@ function ksQ(fb=''){if(KR.i>=10)return ksEnd();const q=KR.qs[KR.i],sec=Math.roun
       if(KR.copy){if(ok){KR.copy=false;KR.i++;KR.val='';ksQ()}else{KR.val='';ksQ($('#fb').innerHTML)}return}
       if(ok){ding();KR.i++;KR.val='';ksQ('<div class="fb good" style="justify-content:center"><b>✓</b></div>')}
       else{KR.wrong++;soft();const t=q.traps.find(t=>t[0]===String(+KR.val));KR.copy=true;const wrong=KR.val;KR.val='';
-        ksQ('<div class="fb learn" style="text-align:left">'+mascot('think',56)+'<div class="txt"><b>'+(t?t[1]:'换个办法想一想：')+'</b>'+(q.tenframe?'<div class="visual">'+tenFrame(...q.tenframe)+'</div>':'')+'<ol class="steps">'+q.steps.map(s=>'<li>'+s+'</li>').join('')+'</ol><p>照着写一遍答案 <b>'+q.answer+'</b>，再接着往下。</p></div></div>');
+        ksQ('<div class="fb learn" style="text-align:left">'+mascot('think',56)+'<div class="txt"><b>'+(t?t[1]:'换个办法想一想：')+'</b>'+(q.worked?'<div class="visual" style="display:block">'+q.worked+'</div>':'')+'<ol class="steps">'+q.steps.map(s=>'<li>'+s+'</li>').join('')+'</ol><p>照着写一遍答案 <b>'+q.answer+'</b>，再接着往下。</p></div></div>');
         logEvent({g:q.g,isl:'ks',ok1:false,ok2:false,ms:0,tm:(t?t[1]:'').slice(0,40)})}
       return}
     KR.val=k==='del'?KR.val.slice(0,-1):k==='clr'?'':(KR.val.length<4?KR.val+k:KR.val);
@@ -909,15 +1049,15 @@ function ksChart(h){const xs=h.slice(-8);if(xs.length<2)return '';const mx=Math.
 
 // ---------- 读题侦探社 ----------
 const DET=[
- r=>{const A=RI(6,15,r),B=RI(2,A-3,r),K=RI(2,3,r);return {s:['劳动课上，小明做了 '+A+' 朵花。','小红做的比小明少 '+B+' 朵。','小军做的是小红的 '+K+' 倍。','小军做了多少朵花？'],opts:[['先算小红做了几朵',A-B],['先算小明和小红一共做了几朵',null],['先算小军比小红多做几朵',null]],final:(A-B)*K,u:'朵',trap:[[A-B,'这是小红做的。侦探再看一眼问题：问的是小军哦。']]}},
- r=>{const A=RI(60,99,r),B=RI(10,20,r),C=RI(10,20,r);return {s:['剪纸小组要剪 '+A+' 张窗花。','第一天剪了 '+B+' 张，第二天剪了 '+C+' 张。','还剩多少张没剪？'],opts:[['先算第一天剪完还剩几张',A-B],['先算两天一共剪了几张',B+C],['先算第二天比第一天多剪几张',null]],final:A-B-C,u:'张',trap:[[A-B,'这是第一天剪完剩下的，第二天又剪了 '+C+' 张。']]}},
- r=>{const N=RI(2,5,r),P=RI(3,9,r),Q=RI(5,20,r);return {s:['小丽买了 '+N+' 个本子，每个 '+P+' 元。','她又买了一个文具盒，用了 '+Q+' 元。','她一共花了多少元？'],opts:[['先算本子一共多少元',N*P],['先算文具盒比本子贵多少元',null],['先算一个本子多少元',null]],final:N*P+Q,u:'元',trap:[[N*P,'这是本子的钱，别忘了文具盒的 '+Q+' 元。']]}},
- r=>{const C=RI(3,6,r),q=RI(3,6,r),S2=C*q,A=RI(Math.ceil(S2/2),S2-2,r),B=S2-A;return {s:['王大伯家原来有 '+A+' 只兔子，','又买来 '+B+' 只。','把这些兔子平均放进 '+C+' 个笼子里，','每个笼子放几只？'],opts:[['先算一共有几只兔子',S2],['先算每个笼子放几只',null],['先算又买来几只',null]],final:q,u:'只',trap:[[S2,'这是兔子的总数，还要平均放进 '+C+' 个笼子。']]}},
- r=>{const C=RI(4,8,r),x=RI(5,9,r),y=RI(2,x-1,r);return {s:['红珠子有 '+C*x+' 颗，黄珠子有 '+C*y+' 颗。',C+' 颗同色的珠子穿一条手链。','红珠子比黄珠子可以多穿几条手链？'],opts:[['先算红珠子比黄珠子多几颗',C*(x-y)],['先算一共有多少颗珠子',null],['先算一条手链要几颗',null]],final:x-y,u:'条',trap:[[C*(x-y),'这是多出来的珠子颗数，'+C+' 颗才能穿一条。']]}},
- r=>{const A=RI(12,30,r),K=RI(2,3,r),B=RI(3,9,r);return {s:['校园里种了 '+A+' 棵槐树。','杨树比槐树的 '+K+' 倍多 '+B+' 棵。','杨树有多少棵？'],opts:[['先算槐树的 '+K+' 倍是多少棵',A*K],['先算槐树和杨树一共多少棵',null],['先算槐树比杨树少几棵',null]],final:A*K+B,u:'棵',trap:[[A*K,'这是槐树的 '+K+' 倍，杨树还要再多 '+B+' 棵。']]}},
- r=>{const F=RI(10,20,r),Mm=RI(10,20,r),K=RI(2,3,r);return {s:['乐队有女生 '+F+' 人，男生 '+Mm+' 人。','合唱队的人数是乐队的 '+K+' 倍。','合唱队有多少人？'],opts:[['先算乐队一共有多少人',F+Mm],['先算男生比女生多几人',null],['先算合唱队的女生有几人',null]],final:(F+Mm)*K,u:'人',trap:[[F+Mm,'这是乐队的人数，合唱队是它的 '+K+' 倍。']]}},
- r=>{const d=pick([3,4],r),per=RI(3,5,r),N=d*per,m=d-1;return {s:['航模小组有 '+N+' 名学生。','其中 '+F(m,d)+' 是男生。','男生有多少人？'],opts:[['先算平均分成 '+d+' 份，1 份是几人',per],['先算女生有几人',null],['先算 '+N+' × '+d+' 是多少',null]],final:per*m,u:'人',trap:[[per,'这是 1 份的人数，男生占 '+m+' 份。']]}},
- r=>{const a=RI(3,9,r),d=RI(1,4,r),n=RI(2,4,r);return {s:['一箱苹果重 '+a+' 千克。','一箱梨比一箱苹果重 '+d+' 千克。',n+' 箱梨重多少千克？'],opts:[['先算一箱梨重多少千克',a+d],['先算梨比苹果重多少千克',null],['先算一箱苹果重多少千克',null]],final:(a+d)*n,u:'千克',trap:[[a+d,'这是一箱梨的重量，有 '+n+' 箱哦。']]}},
+ r=>{const A=RI(6,15,r),B=RI(2,A-3,r),K=RI(2,3,r);return {s:['劳动课上，小明做了 '+A+' 朵花。','小红做的比小明少 '+B+' 朵。','小军做的是小红的 '+K+' 倍。','小军做了多少朵花？'],opts:[['先算小红做了几朵',A-B],['先算小明和小红一共做了几朵',null],['先算小军比小红多做几朵',null]],d:D.flowers(A,B,K),final:(A-B)*K,u:'朵',trap:[[A-B,'这是小红做的。侦探再看一眼问题：问的是小军哦。']]}},
+ r=>{const A=RI(60,99,r),B=RI(10,20,r),C=RI(10,20,r);return {s:['剪纸小组要剪 '+A+' 张窗花。','第一天剪了 '+B+' 张，第二天剪了 '+C+' 张。','还剩多少张没剪？'],opts:[['先算第一天剪完还剩几张',A-B],['先算两天一共剪了几张',B+C],['先算第二天比第一天多剪几张',null]],d:D.window(A,B,C),final:A-B-C,u:'张',trap:[[A-B,'这是第一天剪完剩下的，第二天又剪了 '+C+' 张。']]}},
+ r=>{const N=RI(2,5,r),P=RI(3,9,r),Q=RI(5,20,r);return {s:['小丽买了 '+N+' 个本子，每个 '+P+' 元。','她又买了一个文具盒，用了 '+Q+' 元。','她一共花了多少元？'],opts:[['先算本子一共多少元',N*P],['先算文具盒比本子贵多少元',null],['先算一个本子多少元',null]],d:D.notebook(N,P,Q),final:N*P+Q,u:'元',trap:[[N*P,'这是本子的钱，别忘了文具盒的 '+Q+' 元。']]}},
+ r=>{const C=RI(3,6,r),q=RI(3,6,r),S2=C*q,A=RI(Math.ceil(S2/2),S2-2,r),B=S2-A;return {s:['王大伯家原来有 '+A+' 只兔子，','又买来 '+B+' 只。','把这些兔子平均放进 '+C+' 个笼子里，','每个笼子放几只？'],opts:[['先算一共有几只兔子',S2],['先算每个笼子放几只',null],['先算又买来几只',null]],d:D.rabbit(A,B,C),final:q,u:'只',trap:[[S2,'这是兔子的总数，还要平均放进 '+C+' 个笼子。']]}},
+ r=>{const C=RI(4,8,r),x=RI(5,9,r),y=RI(2,x-1,r);return {s:['红珠子有 '+C*x+' 颗，黄珠子有 '+C*y+' 颗。',C+' 颗同色的珠子穿一条手链。','红珠子比黄珠子可以多穿几条手链？'],opts:[['先算红珠子比黄珠子多几颗',C*(x-y)],['先算一共有多少颗珠子',null],['先算一条手链要几颗',null]],d:D.beads(C*x,C*y,C),final:x-y,u:'条',trap:[[C*(x-y),'这是多出来的珠子颗数，'+C+' 颗才能穿一条。']]}},
+ r=>{const A=RI(12,30,r),K=RI(2,3,r),B=RI(3,9,r);return {s:['校园里种了 '+A+' 棵槐树。','杨树比槐树的 '+K+' 倍多 '+B+' 棵。','杨树有多少棵？'],opts:[['先算槐树的 '+K+' 倍是多少棵',A*K],['先算槐树和杨树一共多少棵',null],['先算槐树比杨树少几棵',null]],d:D.trees(A,K,B),final:A*K+B,u:'棵',trap:[[A*K,'这是槐树的 '+K+' 倍，杨树还要再多 '+B+' 棵。']]}},
+ r=>{const F=RI(10,20,r),Mm=RI(10,20,r),K=RI(2,3,r);return {s:['乐队有女生 '+F+' 人，男生 '+Mm+' 人。','合唱队的人数是乐队的 '+K+' 倍。','合唱队有多少人？'],opts:[['先算乐队一共有多少人',F+Mm],['先算男生比女生多几人',null],['先算合唱队的女生有几人',null]],d:D.band(F,Mm,K),final:(F+Mm)*K,u:'人',trap:[[F+Mm,'这是乐队的人数，合唱队是它的 '+K+' 倍。']]}},
+ r=>{const d=pick([3,4],r),per=RI(3,5,r),N=d*per,m=d-1;return {s:['航模小组有 '+N+' 名学生。','其中 '+F(m,d)+' 是男生。','男生有多少人？'],opts:[['先算平均分成 '+d+' 份，1 份是几人',per],['先算女生有几人',null],['先算 '+N+' × '+d+' 是多少',null]],d:D.part(N,d,m),final:per*m,u:'人',trap:[[per,'这是 1 份的人数，男生占 '+m+' 份。']]}},
+ r=>{const a=RI(3,9,r),d=RI(1,4,r),n=RI(2,4,r);return {s:['一箱苹果重 '+a+' 千克。','一箱梨比一箱苹果重 '+d+' 千克。',n+' 箱梨重多少千克？'],opts:[['先算一箱梨重多少千克',a+d],['先算梨比苹果重多少千克',null],['先算一箱苹果重多少千克',null]],d:D.pear(a,d,n),final:(a+d)*n,u:'千克',trap:[[a+d,'这是一箱梨的重量，有 '+n+' 箱哦。']]}},
 ];
 let DR=null;
 VIEWS.detective=()=>{$('#main').innerHTML='<div class="hello">'+mascot('think',84)+'<div class="bubble">欢迎来到读题侦探社！🔍<br>每道题分四步破案：<b>听一遍 → 找问题 → 想第一步 → 算两步</b>。</div></div>'+
@@ -931,11 +1071,13 @@ function detCase(){if(DR.i>=DR.cases.length)return detEnd();const c=DR.cases[DR.
   if(c.stage===1)body='<p><b>第 2 步：</b>点一下，哪一句是<b>问题</b>？</p>';
   if(c.stage===2){const opts=c.order||(c.order=shuffle(c.opts.map((o,i)=>i)));body='<p><b>第 3 步：</b>要回答问题，第一步先算什么？</p><div class="choices">'+opts.map(i=>'<button data-o="'+i+'">'+c.opts[i][0]+'</button>').join('')+'</div>'}
   if(c.stage===3)body='<p><b>第 4 步：</b>一步一步算。'+esc(c.opts[c.path][0])+'：</p><div class="answer-line">第一步得 <span class="slot'+(c.focus===0?' on':'')+'" data-f="0">'+esc(c.val[0])+'</span></div><div class="answer-line">问题的答案 <span class="slot'+(c.focus===1?' on':'')+'" data-f="1">'+esc(c.val[1])+'</span> '+c.u+'</div>'+keypadHTML();
-  $('#main').innerHTML='<div class="qhead"><span>🔍 案子 '+(DR.i+1)+' / '+DR.cases.length+'</span></div><div class="qcard"><div class="story">'+sents+'</div>'+body+'<div id="fb">'+(c.fb||'')+'</div></div>';
+  const pic=c.stage>=2&&c.stage<4&&c.d?'<div style="text-align:center;margin:6px 0"><button class="pill'+(c.showD?' on':'')+'" id="dbtn">🖼️ '+(c.showD?'收起图':'画个线段图想一想')+'</button></div>'+(c.showD?'<div class="card" style="margin:6px 0;padding:10px;background:#fffdf2"><div class="visual" style="display:block">'+c.d+'</div><div class="small muted">红色问号就是要求的。先求出哪一段，才能求问号？</div></div>':''):'';
+  $('#main').innerHTML='<div class="qhead"><span>🔍 案子 '+(DR.i+1)+' / '+DR.cases.length+'</span></div><div class="qcard"><div class="story">'+sents+'</div>'+pic+body+'<div id="fb">'+(c.fb||'')+'</div></div>';
+  const db=$('#dbtn');if(db)db.onclick=()=>{c.showD=!c.showD;detCase()};
   const m=$('#main');
   if(c.stage===0){$('#listen').onclick=()=>say(c.s.join(''));$('#readdone').onclick=()=>{c.stage=1;c.fb='';detCase()}}
   if(c.stage===1)m.querySelectorAll('[data-s]').forEach(p=>p.onclick=()=>{if(+p.dataset.s===c.s.length-1){ding();c.stage=2;c.fb='<div class="fb good"><div class="txt">对！带问号的这一句是问题：<b>'+c.s.at(-1)+'</b></div></div>'}else{soft();c.fb='<div class="fb try"><div class="txt">这一句告诉我们一个条件。问题那一句，一般带着「多少」「几」和问号。</div></div>'}detCase()});
-  if(c.stage===2)m.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const i=+b.dataset.o;if(c.opts[i][1]!=null){ding();c.path=i;c.stage=3;c.fb='<div class="fb good"><div class="txt">好思路！先'+c.opts[i][0].slice(1)+'。</div></div>'}else{soft();c.miss1=true;c.fb='<div class="fb try"><div class="txt">这个题目里没让我们算，或者已经告诉我们了。再想想：要回答「'+c.s.at(-1)+'」，先缺哪个数？</div></div>'}detCase()});
+  if(c.stage===2)m.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const i=+b.dataset.o;if(c.opts[i][1]!=null){ding();c.path=i;c.stage=3;c.fb='<div class="fb good"><div class="txt">好思路！先'+c.opts[i][0].slice(1)+'。</div></div>'}else{soft();c.miss1=true;c.showD=true;c.fb='<div class="fb try"><div class="txt">这个题目里没让我们算，或者已经告诉我们了。再想想：要回答「'+c.s.at(-1)+'」，先缺哪个数？</div></div>'}detCase()});
   if(c.stage===3){m.querySelectorAll('[data-f]').forEach(s=>s.onclick=()=>{c.focus=+s.dataset.f;detCase()});
     m.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;
       if(k==='ok'){const s1=+c.val[0],fin=+c.val[1];const want1=c.opts[c.path][1];
@@ -944,7 +1086,7 @@ function detCase(){if(DR.i>=DR.cases.length)return detEnd();const c=DR.cases[DR.
         if(s1===want1&&fin===c.final){ding();DR.gems+=1;addGems(1);if(c.tries===1&&!c.miss1)DR.clean++;logEvent({g:'det',isl:'det',ok1:c.tries===1&&!c.miss1,ok2:c.tries>1,ms:0});c.stage=4;
           c.fb='<div class="fb good pop">'+mascot('cheer',60)+'<div class="txt"><b>案子破了！</b> 💎+1<p>第一步 '+want1+'，答案 '+c.final+' '+c.u+'。最后再读一遍问题：答的就是它问的。</p><button class="big-btn" id="nextcase">下一个案子 ➡</button></div></div>';detCase();$('#nextcase').onclick=()=>{DR.i++;detCase()};return}
         const trap=c.trap.find(t=>t[0]===fin);
-        if(c.tries===1){soft();c.fb='<div class="fb try"><div class="txt"><b>差一点点！</b><p>'+(s1!==want1?'第一步再算一算：'+c.opts[c.path][0]+'。':trap?trap[1]:'第一步算对了！第二步想一想：用第一步的结果，怎样得到问题的答案？')+'</p></div></div>';if(s1!==want1)c.val=['',c.val[1]];else c.val=[c.val[0],''];c.focus=s1!==want1?0:1;return detCase()}
+        if(c.tries===1){soft();c.showD=true;c.fb='<div class="fb try"><div class="txt"><b>差一点点！</b><p>'+(s1!==want1?'第一步再算一算：'+c.opts[c.path][0]+'。':trap?trap[1]:'第一步算对了！第二步想一想：用第一步的结果，怎样得到问题的答案？')+'</p></div></div>';if(s1!==want1)c.val=['',c.val[1]];else c.val=[c.val[0],''];c.focus=s1!==want1?0:1;return detCase()}
         logEvent({g:'det',isl:'det',ok1:false,ok2:false,ms:0,tm:trap?trap[1].slice(0,40):''});c.stage=4;
         c.fb='<div class="fb learn">'+mascot('happy',60)+'<div class="txt"><b>我们一起来看看。</b><p>第一步：'+c.opts[c.path][0]+'，得 '+want1+'。</p><p>第二步：用 '+want1+' 去求问题，答案是 <b>'+c.final+' '+c.u+'</b>。</p><button class="big-btn blue" id="nextcase">下一个案子 ➡</button></div></div>';detCase();$('#nextcase').onclick=()=>{DR.i++;detCase()};return}
       const v=c.val[c.focus];c.val[c.focus]=k==='del'?v.slice(0,-1):k==='clr'?'':(v.length<5?v+k:v);c.fb='';detCase()})}
